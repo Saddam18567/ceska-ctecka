@@ -12,18 +12,18 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "linkedom": "^0.18.12",
-    "lucide-react": "^1.0.1",
-    "pdfjs-dist": "^5.5.207",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "linkedom": "^0.18.15",
+    "lucide-react": "^1.88.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.28",
-    "@types/react-dom": "^18.3.28",
-    "@vercel/node": "^5.6.20",
-    "@vitejs/plugin-react": "^6.0.1",
-    "typescript": "^6.0.2",
-    "vite": "^8.0.5"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vercel/node": "^37.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
   }
 }
