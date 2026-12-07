@@ -15,13 +15,18 @@ import {
   Plus,
   Settings,
   Sparkles,
+  Square,
   Trash2,
   Upload,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { parseCzechDocument, type WordToken } from './lib/czechText';
+import {
+  findWordTokenAtChar,
+  parseCzechDocument,
+  type WordToken,
+} from './lib/czechText';
 import { CZECH_SAMPLES } from './lib/samples';
 import {
   getCzechBrowserVoices,
@@ -120,6 +125,7 @@ export default function App() {
   const [translating, setTranslating] = useState(false);
   const [translateError, setTranslateError] = useState('');
   const [speakingTarget, setSpeakingTarget] = useState<'word' | 'sentence' | null>(null);
+  const [speakingWordTokenId, setSpeakingWordTokenId] = useState<string | null>(null);
 
   const [showVocabModal, setShowVocabModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -170,6 +176,15 @@ export default function App() {
 
   const parsedDoc = useMemo(() => parseCzechDocument(displayedText), [displayedText]);
 
+  const activeSentenceTokens = useMemo(() => {
+    if (selectedSentenceIdx === null) return [] as WordToken[];
+    for (const p of parsedDoc.paragraphs) {
+      const found = p.sentences.find((s) => s.index === selectedSentenceIdx);
+      if (found) return found.tokens;
+    }
+    return [] as WordToken[];
+  }, [parsedDoc, selectedSentenceIdx]);
+
   function clearSelection() {
     stopCzechSpeech();
     setSelectedTokenId(null);
@@ -179,6 +194,7 @@ export default function App() {
     setTranslation(null);
     setTranslateError('');
     setSpeakingTarget(null);
+    setSpeakingWordTokenId(null);
     setMobileDetailsOpen(false);
   }
 
@@ -194,16 +210,40 @@ export default function App() {
 
   async function playSpeech(text: string, target: 'word' | 'sentence') {
     if (!text.trim()) return;
+
+    if (target === 'sentence' && speakingTarget === 'sentence') {
+      stopCzechSpeech();
+      setSpeakingTarget(null);
+      setSpeakingWordTokenId(null);
+      return;
+    }
+
     setSpeakingTarget(target);
+    if (target !== 'sentence') {
+      setSpeakingWordTokenId(null);
+    }
+
     try {
       await speakCzech(text, {
         rate: settings.speechRate,
         mode: settings.ttsMode,
+        onCharIndex:
+          target === 'sentence' && activeSentenceTokens.length > 0
+            ? (charIdx) => {
+                const tok = findWordTokenAtChar(activeSentenceTokens, charIdx);
+                if (tok) {
+                  setSpeakingWordTokenId((prev) => (prev === tok.id ? prev : tok.id));
+                }
+              }
+            : undefined,
       });
     } catch {
       // Speech fallback failed quietly
     } finally {
       setSpeakingTarget((curr) => (curr === target ? null : curr));
+      if (target === 'sentence') {
+        setSpeakingWordTokenId(null);
+      }
     }
   }
 
@@ -211,6 +251,7 @@ export default function App() {
     if (!token.isWord || !token.cleanWord) return;
 
     const clean = token.cleanWord;
+    setSpeakingWordTokenId(null);
     setSelectedTokenId(token.id);
     setSelectedSentenceIdx(token.sentenceIndex);
     setSelectedWord(clean);
@@ -775,6 +816,8 @@ export default function App() {
                                 tabIndex={0}
                                 className={`word-token ${
                                   selectedTokenId === token.id ? 'selected-word' : ''
+                                } ${
+                                  speakingWordTokenId === token.id ? 'speaking-word' : ''
                                 }`}
                                 onClick={() => void handleWordClick(token, sentence.text)}
                                 onKeyDown={(e) => {
@@ -926,12 +969,38 @@ export default function App() {
                             style={{ padding: '0.24rem 0.52rem', fontSize: '0.76rem' }}
                             onClick={() => void playSpeech(selectedSentenceText, 'sentence')}
                           >
-                            <Volume2 size={13} />
-                            Listen
+                            {speakingTarget === 'sentence' ? (
+                              <>
+                                <Square size={11} />
+                                Stop
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 size={13} />
+                                Listen
+                              </>
+                            )}
                           </button>
                         </div>
                         <p className={`context-cs mobile-collapsible ${mobileDetailsOpen ? 'is-open' : ''}`}>
-                          {highlightWordInSentence(selectedSentenceText, selectedWord)}
+                          {activeSentenceTokens.length > 0
+                            ? activeSentenceTokens.map((tok) =>
+                                tok.isWord ? (
+                                  <span
+                                    key={tok.id}
+                                    className={`context-word ${
+                                      selectedTokenId === tok.id ? 'selected-word' : ''
+                                    } ${
+                                      speakingWordTokenId === tok.id ? 'speaking-word' : ''
+                                    }`}
+                                  >
+                                    {tok.text}
+                                  </span>
+                                ) : (
+                                  <React.Fragment key={tok.id}>{tok.text}</React.Fragment>
+                                )
+                              )
+                            : highlightWordInSentence(selectedSentenceText, selectedWord)}
                         </p>
                         <p className="context-en">
                           {translation.sentenceTranslation || 'Sentence translation unavailable.'}

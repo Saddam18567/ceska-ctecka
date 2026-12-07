@@ -4,6 +4,8 @@ export interface WordToken {
   isWord: boolean;
   cleanWord: string;
   sentenceIndex: number;
+  startChar: number;
+  endChar: number;
 }
 
 export interface SentenceBlock {
@@ -148,6 +150,8 @@ export function tokenizeSentence(sentence: string, paragraphIndex: number, sente
         isWord: false,
         cleanWord: '',
         sentenceIndex,
+        startChar: lastIndex,
+        endChar: match.index,
       });
     }
 
@@ -160,6 +164,8 @@ export function tokenizeSentence(sentence: string, paragraphIndex: number, sente
       isWord: hasLetter,
       cleanWord: hasLetter ? rawWord : '',
       sentenceIndex,
+      startChar: match.index,
+      endChar: match.index + rawWord.length,
     });
     lastIndex = match.index + rawWord.length;
   }
@@ -171,10 +177,34 @@ export function tokenizeSentence(sentence: string, paragraphIndex: number, sente
       isWord: false,
       cleanWord: '',
       sentenceIndex,
+      startChar: lastIndex,
+      endChar: sentence.length,
     });
   }
 
   return tokens;
+}
+
+export function findWordTokenAtChar(tokens: WordToken[], charIndex: number): WordToken | null {
+  const wordTokens = tokens.filter((t) => t.isWord);
+  if (wordTokens.length === 0) return null;
+
+  for (const token of wordTokens) {
+    if (charIndex >= token.startChar && charIndex < token.endChar) {
+      return token;
+    }
+  }
+
+  // Fallback: pick the closest word starting at or before charIndex
+  let active = wordTokens[0];
+  for (const token of wordTokens) {
+    if (token.startChar <= charIndex) {
+      active = token;
+    } else {
+      break;
+    }
+  }
+  return active;
 }
 
 export function parseCzechDocument(rawText: string): {

@@ -409,6 +409,27 @@ select {
   font-weight: 500;
 }
 
+.word-token.speaking-word,
+.context-word.speaking-word {
+  background-color: #fde68a;
+  color: #92400e;
+  box-shadow: 0 0 0 1.5px #d97706;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.context-word {
+  border-radius: 4px;
+  padding: 0 2px;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.context-word.selected-word {
+  background-color: var(--word-active-bg);
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
 /* Inspector Sidebar */
 .inspector-sticky {
   position: sticky;
