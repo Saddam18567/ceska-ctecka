@@ -3,8 +3,10 @@ import {
   BookOpen,
   Bookmark,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Download,
   FileText,
   Globe,
@@ -121,6 +123,7 @@ export default function App() {
 
   const [showVocabModal, setShowVocabModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [czechVoiceCount, setCzechVoiceCount] = useState(0);
 
   const translationCacheRef = useRef<Map<string, TranslationResult>>(new Map());
@@ -176,7 +179,18 @@ export default function App() {
     setTranslation(null);
     setTranslateError('');
     setSpeakingTarget(null);
+    setMobileDetailsOpen(false);
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedWord) {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedWord]);
 
   async function playSpeech(text: string, target: 'word' | 'sentence') {
     if (!text.trim()) return;
@@ -412,7 +426,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${selectedWord ? 'has-mobile-sheet' : ''}`}>
       {/* Top Navigation */}
       <header className="topbar">
         <div className="topbar-inner">
@@ -431,7 +445,8 @@ export default function App() {
               onClick={() => setShowImporter((v) => !v)}
             >
               <Plus size={15} />
-              {showImporter ? 'Hide Input' : 'Load Text / PDF / Link'}
+              <span className="hide-mobile">{showImporter ? 'Hide Input' : 'Load Text / PDF / Link'}</span>
+              <span className="show-mobile">{showImporter ? 'Hide' : 'Open'}</span>
             </button>
 
             <button
@@ -441,7 +456,8 @@ export default function App() {
               title="Automatically pronounce Czech word when clicked"
             >
               {settings.autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              Auto-TTS {settings.autoSpeak ? 'On' : 'Off'}
+              <span className="hide-mobile">Auto-TTS {settings.autoSpeak ? 'On' : 'Off'}</span>
+              <span className="show-mobile">TTS</span>
             </button>
 
             <select
@@ -465,7 +481,8 @@ export default function App() {
               onClick={() => setShowVocabModal(true)}
             >
               <Bookmark size={15} />
-              Saved ({savedVocab.length})
+              <span className="hide-mobile">Saved ({savedVocab.length})</span>
+              <span className="show-mobile">{savedVocab.length}</span>
             </button>
 
             <button
@@ -676,6 +693,11 @@ export default function App() {
                     </>
                   )}
                 </div>
+                {!selectedWord && (
+                  <div className="mobile-tap-hint">
+                    Tap any Czech word for translation &amp; pronunciation
+                  </div>
+                )}
               </div>
 
               {doc.sourceType === 'pdf' && doc.pdfPages && doc.pdfPages.length > 1 && (
@@ -779,8 +801,11 @@ export default function App() {
           </article>
 
           {/* Sticky Translation & Pronunciation Inspector */}
-          <aside className="inspector-sticky" aria-label="Word translation and pronunciation">
-            <div className="inspector-card">
+          <aside
+            className={`inspector-sticky ${!selectedWord ? 'inspector-empty-state' : ''}`}
+            aria-label="Word translation and pronunciation"
+          >
+            <div className={`inspector-card ${mobileDetailsOpen ? 'is-expanded' : ''}`}>
               {!selectedWord ? (
                 <div className="inspector-empty">
                   <BookOpen size={28} style={{ color: '#1d4ed8' }} />
@@ -793,8 +818,15 @@ export default function App() {
               ) : (
                 <div>
                   <div className="word-header">
-                    <div>
-                      <div className="word-czech">{selectedWord}</div>
+                    <div className="word-title-wrap">
+                      <div className="word-czech-row">
+                        <span className="word-czech">{selectedWord}</span>
+                        {translation && (
+                          <span className="word-inline-translation">
+                            → {translation.wordTranslation}
+                          </span>
+                        )}
+                      </div>
                       {translation && (
                         <div className="word-meta-row">
                           {translation.partOfSpeech && (
@@ -824,7 +856,7 @@ export default function App() {
                         title="Pronounce Czech word"
                         aria-label="Pronounce Czech word"
                       >
-                        <Volume2 size={17} />
+                        <Volume2 size={16} />
                       </button>
                       <button
                         type="button"
@@ -834,30 +866,54 @@ export default function App() {
                         title={isCurrentWordSaved ? 'Saved to vocabulary' : 'Save word'}
                         aria-label="Save word to vocabulary"
                       >
-                        {isCurrentWordSaved ? <Check size={17} /> : <Bookmark size={17} />}
+                        {isCurrentWordSaved ? <Check size={16} /> : <Bookmark size={16} />}
+                      </button>
+                      {translation && (
+                        <button
+                          type="button"
+                          className="icon-btn show-mobile-grid"
+                          onClick={() => setMobileDetailsOpen((v) => !v)}
+                          title={mobileDetailsOpen ? 'Show less' : 'More details'}
+                          aria-label={mobileDetailsOpen ? 'Show less details' : 'Show more details'}
+                        >
+                          {mobileDetailsOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="icon-btn close-inspector-btn"
+                        onClick={clearSelection}
+                        title="Close translation"
+                        aria-label="Close translation"
+                      >
+                        <X size={16} />
                       </button>
                     </div>
                   </div>
 
                   {translating ? (
-                    <p className="loading-pulse" style={{ marginTop: 14 }}>
+                    <p className="loading-pulse" style={{ marginTop: 8, marginBottom: 2 }}>
                       Translating word &amp; sentence context…
                     </p>
                   ) : translateError ? (
                     <div className="error-banner">{translateError}</div>
                   ) : translation ? (
                     <>
-                      <div className="translation-primary">{translation.wordTranslation}</div>
-                      {translation.grammarNote && (
-                        <p className="grammar-note">{translation.grammarNote}</p>
-                      )}
-                      {translation.definitions.length > 0 && (
-                        <ul className="alt-defs">
-                          {translation.definitions.map((def, i) => (
-                            <li key={i}>{def}</li>
-                          ))}
-                        </ul>
-                      )}
+                      <div className="translation-primary hide-mobile">
+                        {translation.wordTranslation}
+                      </div>
+                      <div className={`mobile-collapsible ${mobileDetailsOpen ? 'is-open' : ''}`}>
+                        {translation.grammarNote && (
+                          <p className="grammar-note">{translation.grammarNote}</p>
+                        )}
+                        {translation.definitions.length > 0 && (
+                          <ul className="alt-defs">
+                            {translation.definitions.map((def, i) => (
+                              <li key={i}>{def}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
 
                       <div className="divider" />
 
@@ -867,14 +923,14 @@ export default function App() {
                           <button
                             type="button"
                             className={`btn ${speakingTarget === 'sentence' ? 'btn-active' : ''}`}
-                            style={{ padding: '0.26rem 0.55rem', fontSize: '0.78rem' }}
+                            style={{ padding: '0.24rem 0.52rem', fontSize: '0.76rem' }}
                             onClick={() => void playSpeech(selectedSentenceText, 'sentence')}
                           >
                             <Volume2 size={13} />
                             Listen
                           </button>
                         </div>
-                        <p className="context-cs">
+                        <p className={`context-cs mobile-collapsible ${mobileDetailsOpen ? 'is-open' : ''}`}>
                           {highlightWordInSentence(selectedSentenceText, selectedWord)}
                         </p>
                         <p className="context-en">
